@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>碎金・輪迴</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600&family=Noto+Sans+TC:wght@300;400;500&display=swap">
 <style>
@@ -10,6 +12,7 @@
     --serif:"Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC",Georgia,serif;
     --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif;
   }
+  [hidden]{display:none!important}
   html,body{height:100%}
   body{margin:0;background:var(--ink-0);color:var(--paper);font-family:var(--serif);overflow:hidden;-webkit-font-smoothing:antialiased}
   #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;background:var(--ink-0)}
@@ -53,6 +56,8 @@
   .cam-status{font-size:12px;color:var(--paper-dim);line-height:1.6}
   .cam-status.err{color:var(--warn)}
   #camView{width:100%;height:auto;border:1px solid var(--gold-soft);border-radius:6px;background:#000;display:block}
+  .layers{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12px;color:var(--paper-dim);line-height:1.5}
+  .layers b{font-family:var(--serif);font-weight:600;color:var(--gold);letter-spacing:.2em}
   .sw{display:inline-block;width:10px;height:10px;border-radius:2px;transform:rotate(20deg);vertical-align:-1px}
   .ledger{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
   .ledger li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;font-size:13px}
@@ -98,14 +103,20 @@
     <div class="status" aria-live="polite">
       <span class="kalpa" id="kalpa">成</span><span id="phaseName">聚合中</span>
       <span class="sep">·</span><span id="lifeNo">第 1 世</span>
-      <span class="sep">·</span><span id="bodiesLine">貓</span>
+      <span class="sep">·</span><span id="bodiesLine">鳥、樹、貓、魚</span>
       <span class="sep">·</span><span class="chip" id="camChip"><i></i>鏡頭</span>
     </div>
     <button id="togglePanel" type="button" aria-controls="panel">面板</button>
   </header>
 
   <aside class="panel" id="panel">
-    <p class="lead">每一片碎金都有自己的靈魂。它們暫時聚成一具身體，站在最下面：動物會走動，植物不動。在鏡頭前揮手把它們攪散，停手之後，每一片各自投胎到新的身體裡。不攪，就不會變。</p>
+    <p class="lead">每一片碎金都有自己的靈魂。在鏡頭前揮手把它們攪散，停手之後，它們會一群一群聚在一起，每一群就在停下的地方變成新的生物。群越大，生物越大。不攪，就不會變。</p>
+    <ul class="layers">
+      <li><b>天</b></li><li>最上面一層：會飛的。蜻蜓、鳥、老鷹、鳳凰、龍。</li>
+      <li><b>高</b></li><li>站在地板上、很高的：人、袋鼠、馬、大象、樹、長頸鹿。</li>
+      <li><b>矮</b></li><li>站在同一條地板上、比較矮的：老鼠、貓、狗、兔子、蛇、老虎、蘑菇。</li>
+      <li><b>海</b></li><li>地板以下：蝦、魚、烏龜、海獅、海豚、鯨魚。</li>
+    </ul>
     <section>
       <h2>鏡頭</h2>
       <div class="btns"><button id="btnCam" type="button" class="primary">開啟鏡頭</button><button id="btnCalib" type="button" disabled>重新記住背景</button></div>
@@ -133,7 +144,7 @@
 <div class="intro" id="intro">
   <div class="card">
     <h2>互動裝置版</h2>
-    <p>開啟鏡頭之後，在鏡頭前揮手，就能攪動這些碎金。停手之後，它們會各自投胎成新的動物或植物，排在最下面。不攪動，它們就不會變。</p>
+    <p>開啟鏡頭之後，在鏡頭前揮手，就能攪動這些碎金。停手之後，它們會聚成幾群，每一群在原地變成新的生物：天上會飛的、地上高的和矮的、水裡游的。群越大，生物越大。不攪動，它們就不會變。</p>
     <div class="btns"><button id="introCam" type="button" class="primary">開啟鏡頭</button><button id="introMouse" type="button">先用滑鼠或手指試</button></div>
     <p class="note" id="introNote"></p>
   </div>
@@ -148,42 +159,59 @@ const $=id=>document.getElementById(id);
 const SERIF='"Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC",Georgia,serif';
 const SANS='"Noto Sans TC","PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif';
 
-// ---------- 型態：只有動物（會走動）和植物（不動）。rel＝相對體型，sp＝步速
+// ---------- 四層：天（會飛）、高（站在地板上）、矮（同一條地板）、海（地板以下）
+// rel＝同一層裡的相對體型，群越大就挑 rel 越大的；sp＝移動速度
+const LANE_ORDER=['sky','tall','low','sea'];
+const LANES={sky:'天',tall:'高',low:'矮',sea:'海'};
+const MOVE_WORD={fly:'會飛',walk:'走動',hop:'跳動',swim:'游動'};
+function drawDragonfly(g,S){
+  const cx=S*0.5;
+  g.beginPath();g.ellipse(cx,S*0.58,S*0.028,S*0.36,0,0,6.2832);g.fill();
+  g.beginPath();g.arc(cx,S*0.17,S*0.055,0,6.2832);g.fill();
+  g.beginPath();g.arc(cx,S*0.3,S*0.05,0,6.2832);g.fill();
+  const wing=(x,y,rx,ry,rot)=>{g.beginPath();g.ellipse(x,y,rx,ry,rot,0,6.2832);g.fill();};
+  wing(cx-S*0.23,S*0.31,S*0.23,S*0.05,-0.14);wing(cx+S*0.23,S*0.31,S*0.23,S*0.05,0.14);
+  wing(cx-S*0.22,S*0.44,S*0.22,S*0.055,0.1);wing(cx+S*0.22,S*0.44,S*0.22,S*0.055,-0.1);
+}
 const FORMS=[
-  {e:'🐈',n:'貓',c:'動物',alt:'貓',rel:.7,move:'walk',sp:1},
-  {e:'🐕',n:'狗',c:'動物',alt:'狗',rel:.8,move:'walk',sp:1.1},
-  {e:'🐇',n:'兔子',c:'動物',alt:'兔',rel:.5,move:'hop',sp:1},
-  {e:'🐦',n:'鳥',c:'動物',alt:'鳥',rel:.45,move:'fly',sp:1.2},
-  {e:'🐟',n:'魚',c:'動物',alt:'魚',rel:.45,move:'swim',sp:.9},
-  {e:'🦋',n:'蝴蝶',c:'動物',alt:'蝶',rel:.5,move:'fly',sp:.8},
-  {e:'🦌',n:'鹿',c:'動物',alt:'鹿',rel:1,move:'walk',sp:1},
-  {e:'🐋',n:'鯨魚',c:'動物',alt:'鯨',rel:1.3,move:'swim',sp:.5},
-  {e:'🐎',n:'馬',c:'動物',alt:'馬',rel:1.05,move:'walk',sp:1.4},
-  {e:'🐢',n:'烏龜',c:'動物',alt:'龜',rel:.5,move:'walk',sp:.25},
-  {e:'🐘',n:'大象',c:'動物',alt:'象',rel:1.25,move:'walk',sp:.55},
-  {e:'🐓',n:'雞',c:'動物',alt:'雞',rel:.55,move:'walk',sp:1.1},
-  {e:'🦊',n:'狐狸',c:'動物',alt:'狐',rel:.7,move:'walk',sp:1.2},
-  {e:'🐄',n:'牛',c:'動物',alt:'牛',rel:1,move:'walk',sp:.6},
-  {e:'🐑',n:'羊',c:'動物',alt:'羊',rel:.75,move:'walk',sp:.7},
-  {e:'🐖',n:'豬',c:'動物',alt:'豬',rel:.75,move:'walk',sp:.7},
-  {e:'🐸',n:'青蛙',c:'動物',alt:'蛙',rel:.45,move:'hop',sp:.9},
-  {e:'🐧',n:'企鵝',c:'動物',alt:'企',rel:.6,move:'walk',sp:.6},
-  {e:'🦩',n:'火鶴',c:'動物',alt:'鶴',rel:.9,move:'walk',sp:.5},
-  {e:'🐌',n:'蝸牛',c:'動物',alt:'蝸',rel:.4,move:'walk',sp:.15},
-  {e:'🦀',n:'螃蟹',c:'動物',alt:'蟹',rel:.5,move:'walk',sp:.8},
-  {e:'🐙',n:'章魚',c:'動物',alt:'章',rel:.6,move:'swim',sp:.6},
-  {e:'🦢',n:'天鵝',c:'動物',alt:'鵝',rel:.7,move:'swim',sp:.5},
-  {e:'🦒',n:'長頸鹿',c:'動物',alt:'頸',rel:1.4,move:'walk',sp:.8},
-  {e:'🌳',n:'樹',c:'植物',alt:'樹',rel:1.4},
-  {e:'🌲',n:'松樹',c:'植物',alt:'松',rel:1.4},
-  {e:'🌴',n:'棕櫚樹',c:'植物',alt:'棕',rel:1.4},
-  {e:'🌷',n:'鬱金香',c:'植物',alt:'花',rel:.55},
-  {e:'🌻',n:'向日葵',c:'植物',alt:'葵',rel:.8},
-  {e:'🌵',n:'仙人掌',c:'植物',alt:'掌',rel:.9},
-  {e:'🍄',n:'蘑菇',c:'植物',alt:'菇',rel:.5},
-  {e:'🌾',n:'稻穗',c:'植物',alt:'稻',rel:.8},
-  {e:'🌹',n:'玫瑰',c:'植物',alt:'瑰',rel:.6},
-  {e:'🌿',n:'草',c:'植物',alt:'草',rel:.5},
+  {n:'蜻蜓',lane:'sky',rel:.25,move:'fly',sp:1.6,draw:drawDragonfly},
+  {e:'🐝',n:'蜜蜂',lane:'sky',rel:.3,move:'fly',sp:1.3,alt:'蜂'},
+  {e:'🦋',n:'蝴蝶',lane:'sky',rel:.35,move:'fly',sp:.8,alt:'蝶'},
+  {e:'🐦',n:'鳥',lane:'sky',rel:.45,move:'fly',sp:1.2,alt:'鳥'},
+  {e:'🦇',n:'蝙蝠',lane:'sky',rel:.45,move:'fly',sp:1.4,alt:'蝠'},
+  {e:'🦉',n:'貓頭鷹',lane:'sky',rel:.55,move:'fly',sp:.7,alt:'鴞'},
+  {e:'🦅',n:'老鷹',lane:'sky',rel:.75,move:'fly',sp:1.1,alt:'鷹'},
+  {e:'🐦‍🔥',n:'鳳凰',lane:'sky',rel:1,move:'fly',sp:.6,alt:'鳳',alt2:'🦚',zwj:true},
+  {e:'🐉',n:'龍',lane:'sky',rel:1.3,move:'fly',sp:.5,alt:'龍'},
+  {e:'🧍',n:'人',lane:'tall',rel:1,move:'walk',sp:1,alt:'人'},
+  {e:'🦘',n:'袋鼠',lane:'tall',rel:1.05,move:'hop',sp:1.2,alt:'袋'},
+  {e:'🐄',n:'牛',lane:'tall',rel:1.1,move:'walk',sp:.6,alt:'牛'},
+  {e:'🐎',n:'馬',lane:'tall',rel:1.2,move:'walk',sp:1.4,alt:'馬'},
+  {e:'🐪',n:'駱駝',lane:'tall',rel:1.3,move:'walk',sp:.7,alt:'駝'},
+  {e:'🐘',n:'大象',lane:'tall',rel:1.4,move:'walk',sp:.55,alt:'象'},
+  {e:'🌳',n:'樹',lane:'tall',rel:1.5,alt:'樹'},
+  {e:'🦒',n:'長頸鹿',lane:'tall',rel:1.6,move:'walk',sp:.8,alt:'頸'},
+  {e:'🐀',n:'老鼠',lane:'low',rel:.3,move:'walk',sp:1.5,alt:'鼠'},
+  {e:'🍄',n:'蘑菇',lane:'low',rel:.32,alt:'菇'},
+  {e:'🐓',n:'雞',lane:'low',rel:.4,move:'walk',sp:1.1,alt:'雞'},
+  {e:'🐍',n:'蛇',lane:'low',rel:.4,move:'walk',sp:.6,alt:'蛇'},
+  {e:'🐇',n:'兔子',lane:'low',rel:.45,move:'hop',sp:1,alt:'兔'},
+  {e:'🐈',n:'貓',lane:'low',rel:.5,move:'walk',sp:1,alt:'貓'},
+  {e:'🦊',n:'狐狸',lane:'low',rel:.55,move:'walk',sp:1.2,alt:'狐'},
+  {e:'🐒',n:'猴子',lane:'low',rel:.6,move:'walk',sp:1.1,alt:'猴'},
+  {e:'🐕',n:'狗',lane:'low',rel:.6,move:'walk',sp:1.1,alt:'狗'},
+  {e:'🐑',n:'羊',lane:'low',rel:.65,move:'walk',sp:.7,alt:'羊'},
+  {e:'🐖',n:'豬',lane:'low',rel:.7,move:'walk',sp:.7,alt:'豬'},
+  {e:'🐅',n:'老虎',lane:'low',rel:.8,move:'walk',sp:1,alt:'虎'},
+  {e:'🦐',n:'蝦',lane:'sea',rel:.3,move:'swim',sp:.9,alt:'蝦'},
+  {e:'🦀',n:'螃蟹',lane:'sea',rel:.35,move:'swim',sp:.8,alt:'蟹'},
+  {e:'🐟',n:'魚',lane:'sea',rel:.4,move:'swim',sp:1,alt:'魚'},
+  {e:'🐢',n:'烏龜',lane:'sea',rel:.5,move:'swim',sp:.4,alt:'龜'},
+  {e:'🐙',n:'章魚',lane:'sea',rel:.6,move:'swim',sp:.6,alt:'章'},
+  {e:'🦭',n:'海獅',lane:'sea',rel:.7,move:'swim',sp:.7,alt:'獅'},
+  {e:'🐬',n:'海豚',lane:'sea',rel:.9,move:'swim',sp:1.3,alt:'豚'},
+  {e:'🦈',n:'鯊魚',lane:'sea',rel:1,move:'swim',sp:1.1,alt:'鯊'},
+  {e:'🐋',n:'鯨魚',lane:'sea',rel:1.3,move:'swim',sp:.5,alt:'鯨'},
 ];
 const TINTS=[
   {n:'金',rgb:[246,198,70]},{n:'白金',rgb:[242,234,208]},{n:'玫瑰金',rgb:[238,160,138]},
@@ -192,8 +220,8 @@ const TINTS=[
 
 // ---------- 小工具
 const rand=(a,b)=> b===undefined ? Math.random()*(a===undefined?1:a) : a+Math.random()*(b-a);
+const clamp=(v,a,b)=>a>b?(a+b)/2:v<a?a:v>b?b:v;
 function shuffle(arr){for(let i=arr.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;const t=arr[i];arr[i]=arr[j];arr[j]=t;}return arr;}
-function pickWeighted(pairs){let s=0;for(const p of pairs)s+=p[1];let r=Math.random()*s;for(const p of pairs){r-=p[1];if(r<=0)return p[0];}return pairs[pairs.length-1][0];}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 const byName=n=>FORMS.find(f=>f.n===n);
 
@@ -217,20 +245,17 @@ function curl(x,y,t){
   cv.x=(n3-n4)/(2*e*s); cv.y=-(n1-n2)/(2*e*s);
 }
 
-// ---------- 剪影遮罩（emoji 的 alpha；沒有 emoji 字型就退回漢字）
+// ---------- 剪影遮罩：emoji 的 alpha、自己畫的形狀，或退回漢字
 const MASK_RES=220;
 const maskCache=new Map();
-function renderMask(text,isEmoji){
-  const key=(isEmoji?'e:':'t:')+text;
+const paintEmoji=t=>(g,S)=>{g.font=(S*0.72)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';g.fillText(t,S/2,S/2+S*0.02);};
+const paintText=t=>(g,S)=>{g.font='bold '+(S*0.82)+'px '+SERIF;g.fillText(t,S/2,S/2);};
+function renderMask(key,paint){
   if(maskCache.has(key))return maskCache.get(key);
   const c=document.createElement('canvas');c.width=c.height=MASK_RES;
   const g=c.getContext('2d',{willReadFrequently:true});
-  g.clearRect(0,0,MASK_RES,MASK_RES);
-  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';
-  g.font=isEmoji
-    ? (MASK_RES*0.72)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif'
-    : 'bold '+(MASK_RES*0.82)+'px '+SERIF;
-  g.fillText(text,MASK_RES/2,MASK_RES/2+(isEmoji?MASK_RES*0.02:0));
+  g.clearRect(0,0,MASK_RES,MASK_RES);g.fillStyle='#000';g.textAlign='center';g.textBaseline='middle';
+  paint(g,MASK_RES);
   const data=g.getImageData(0,0,MASK_RES,MASK_RES).data;
   const grid=new Uint8Array(MASK_RES*MASK_RES);
   const pts=[];let minx=1e9,miny=1e9,maxx=-1,maxy=-1;
@@ -241,7 +266,7 @@ function renderMask(text,isEmoji){
   maskCache.set(key,m);return m;
 }
 let tofuSigCache;
-function tofuSig(){ if(tofuSigCache===undefined){const m=renderMask('\u{10FFFE}',true);tofuSigCache=m?(m.area+':'+m.w+'x'+m.h):null;} return tofuSigCache; }
+function tofuSig(){ if(tofuSigCache===undefined){const m=renderMask('e:\u{10FFFE}',paintEmoji('\u{10FFFE}'));tofuSigCache=m?(m.area+':'+m.w+'x'+m.h):null;} return tofuSigCache; }
 function isTofu(m){
   if(!m||m.area<40)return true;
   if(m.area/(m.w*m.h)>0.93)return true;
@@ -257,8 +282,12 @@ function circleMask(){
   return {pts,grid,minx:a,miny:a,maxx:b,maxy:b,w:b-a+1,h:b-a+1,area:pts.length/2};
 }
 function getMask(f){
-  let m=renderMask(f.e,true);
-  if(isTofu(m))m=renderMask(f.alt,false);
+  if(f.draw)return renderMask('d:'+f.n,f.draw);
+  let m=renderMask('e:'+f.e,paintEmoji(f.e));
+  if(isTofu(m)||(f.zwj&&m&&m.w/m.h>1.45)){            // 沒有這個 emoji，或 ZWJ 序列被拆成兩個字
+    m=f.alt2?renderMask('e:'+f.alt2,paintEmoji(f.alt2)):null;
+    if(isTofu(m))m=renderMask('t:'+f.alt,paintText(f.alt));
+  }
   return (m&&!isTofu(m))?m:null;
 }
 // 取樣成「相對於身體中心 x、腳底 y」的偏移
@@ -281,25 +310,28 @@ function sampleOffsets(m,count,scale){
 }
 
 // ---------- 狀態
-let W=0,H=0,DPR=1,fadeGrad=null,lastR=null;
+let W=0,H=0,DPR=1,fadeGrad=null,lastR=null,waterGrad=null;
 let N=0,life=0,phase='gather',phaseT=0,time=0,calmT=0;
 let bodies=[],followed=-1,stirEnergy=0;
 const opts={tint:true};
 const NAMES=[];const nameIds=new Map();
 function nameId(n){let id=nameIds.get(n);if(id===undefined){id=NAMES.length;NAMES.push(n);nameIds.set(n,id);}return id;}
-const SPACING=7.5;
-const DUR={gatherMax:5.5,stirMin:2.6,stirMax:30,calm:1.2,void:0.9};
+const SPACING=7.5;        // 碎金之間的目標間距（px）：群的數量決定身體面積
+const SHORE=40;           // 地板線到水面的距離：站著的生物的名牌放這裡
+const LABEL_H=26;
+const MAX_BODIES=6;
+const DUR={gatherMax:5.5,stirMin:2.8,stirMax:30,calm:1.1,settle:3.2};
 const STIR_THRESH=700;   // 滑鼠、手指攪動的門檻
 const STIR_E=14;         // 鏡頭光流能量的門檻
 
-let px,py,vx,vy,tx,ty,ox,oy,kk,delay,size,rot,shade,twf,twp,blend,prevTint,curTint,bodyOf,prevName,lifeCount,lives;
+let px,py,vx,vy,tx,ty,ox,oy,kk,delay,size,rot,shade,twf,twp,blend,prevTint,curTint,bodyOf,clusterOf,prevName,lifeCount,lives;
 function allocParticles(n){
   N=n;
   px=new Float32Array(n);py=new Float32Array(n);vx=new Float32Array(n);vy=new Float32Array(n);
   tx=new Float32Array(n);ty=new Float32Array(n);ox=new Float32Array(n);oy=new Float32Array(n);
   kk=new Float32Array(n);delay=new Float32Array(n);
   size=new Float32Array(n);rot=new Float32Array(n);shade=new Float32Array(n);twf=new Float32Array(n);twp=new Float32Array(n);
-  blend=new Float32Array(n);prevTint=new Uint8Array(n);curTint=new Uint8Array(n);bodyOf=new Int16Array(n);
+  blend=new Float32Array(n);prevTint=new Uint8Array(n);curTint=new Uint8Array(n);bodyOf=new Int16Array(n);clusterOf=new Int16Array(n);
   prevName=new Int16Array(n);lifeCount=new Uint32Array(n);lives=new Array(n);
   for(let i=0;i<n;i++){
     px[i]=rand(W);py[i]=rand(H);vx[i]=rand(-40,40);vy[i]=rand(-40,40);
@@ -309,115 +341,212 @@ function allocParticles(n){
   }
 }
 
+// 舞台：四層等高，地板在第三、四層之間
 function safeRect(){
   const ui=!document.body.classList.contains('ui-hidden');
   const open=ui&&!document.body.classList.contains('panel-closed');
   const wide=W>=900;
   const left=(open&&wide)?344:0;
   const top=ui?72:24;
-  const bottom=wide?70:(open?Math.min(H*0.46,380)+8:72);
-  return {x:left+24,y:top,w:W-left-48,h:H-top-bottom,ground:H-bottom};
+  const bottom=wide?58:(open?Math.min(H*0.46,380)+8:58);
+  const h=H-top-bottom,bandH=h/4;
+  return {x:left+24,y:top,w:W-left-48,h,bandH,ground:top+3*bandH,shore:top+3*bandH+SHORE};
 }
-function chooseForms(K,prev){
-  const prevNames=new Set(prev.map(b=>b.form.n));
-  const animals=shuffle(FORMS.filter(f=>f.c==='動物'&&!prevNames.has(f.n)));
-  const plants=shuffle(FORMS.filter(f=>f.c==='植物'&&!prevNames.has(f.n)));
-  const out=[];
-  if(K===1)out.push(Math.random()<0.7?animals[0]:plants[0]);
-  else{
-    out.push(animals[0]);
-    if(Math.random()<0.75)out.push(plants[0]);
-    let ai=1,pi=1;
-    while(out.length<K){
-      if(Math.random()<0.6&&ai<animals.length)out.push(animals[ai++]);
-      else if(pi<plants.length)out.push(plants[pi++]);
-      else if(ai<animals.length)out.push(animals[ai++]);
-      else break;
-    }
-    shuffle(out);
-  }
-  return out.filter(Boolean);
+function setStage(R){
+  lastR=R;
+  waterGrad=ctx.createLinearGradient(0,R.shore,0,R.y+R.h+40);
+  waterGrad.addColorStop(0,'rgba(120,160,185,0.085)');waterGrad.addColorStop(1,'rgba(120,160,185,0)');
 }
 function fromText(comp){
   if(comp[0].n==='混沌')return '從混沌中初次聚合';
   return '前世是 '+comp.slice(0,3).map(c=>c.n+' '+Math.round(c.frac*100)+'%').join('・');
 }
-// 全部排在最下面：每具身體一個格位，腳底對齊地面
-function layoutItems(items,R){
-  const K=items.length,slot=R.w/K;
-  const baseH=Math.min(R.h*0.62,slot*1.15);
-  let total=0;
-  items.forEach((it,i)=>{
-    const m=it.mask;let sc=baseH*(it.form.rel||1)/m.h;
-    if(m.w*sc>slot*0.92)sc=slot*0.92/m.w;
-    it.scale=sc;it.area=m.area*sc*sc;total+=it.area;
-    it.cx=R.x+slot*(i+0.5)+rand(-0.1,0.1)*slot;
-  });
-  const cap=N*SPACING*SPACING;
-  if(total>cap){const f=Math.sqrt(cap/total);items.forEach(it=>{it.scale*=f;it.area*=f*f;});total=cap;}
-  return total;
+
+// ---------- 密度格：聚群（停手後碎金往人多的地方靠）和分群都用它
+const grid={cell:0,gw:0,gh:0,raw:null,d:null,f:null,t:null,u:null};
+function boxGrid(src,dst,u,gw,gh,r){
+  for(let y=0;y<gh;y++){const row=y*gw;for(let x=0;x<gw;x++){let s=0,c=0;for(let k=-r;k<=r;k++){const xx=x+k;if(xx<0||xx>=gw)continue;s+=src[row+xx];c++;}u[row+x]=s/c;}}
+  for(let x=0;x<gw;x++)for(let y=0;y<gh;y++){let s=0,c=0;for(let k=-r;k<=r;k++){const yy=y+k;if(yy<0||yy>=gh)continue;s+=u[yy*gw+x];c++;}dst[y*gw+x]=s/c;}
+}
+// d＝模糊兩次的粗密度（吸引用），f＝模糊一次的細密度（擁擠就往外推）
+function densityGrid(cell,r,rf){
+  const gw=Math.ceil(W/cell)+2,gh=Math.ceil(H/cell)+2;
+  if(grid.cell!==cell||grid.gw!==gw||grid.gh!==gh){grid.cell=cell;grid.gw=gw;grid.gh=gh;for(const k of ['raw','d','f','t','u'])grid[k]=new Float32Array(gw*gh);}
+  const {raw,d,f,t,u}=grid;raw.fill(0);
+  for(let i=0;i<N;i++){const gx=clamp(Math.floor(px[i]/cell)+1,0,gw-1),gy=clamp(Math.floor(py[i]/cell)+1,0,gh-1);raw[gy*gw+gx]++;}
+  boxGrid(raw,t,u,gw,gh,r);boxGrid(t,d,u,gw,gh,r);
+  if(rf!==undefined)boxGrid(raw,f,u,gw,gh,rf);
+  return grid;
+}
+// 停手之後：往附近人多的地方靠，太擠就往外推，所以每一群是鬆散的一團，大小跟著數量走
+function settleStep(dt,nt){
+  const cell=36;const G=densityGrid(cell,2,1);const {gw,gh,d,f}=G;
+  const tail=Math.max(0,(phaseT-(DUR.settle-0.8))/0.8);
+  const sp=120*(1-0.6*tail);const mix=Math.min(1,dt*5);const CAP=14;
+  for(let i=0;i<N;i++){
+    const gx=clamp(Math.floor(px[i]/cell)+1,1,gw-2),gy=clamp(Math.floor(py[i]/cell)+1,1,gh-2);
+    const r=gy*gw+gx;const dx=d[r+1]-d[r-1],dy=d[r+gw]-d[r-gw];const m=Math.sqrt(dx*dx+dy*dy);
+    let tvx=0,tvy=0;
+    if(m>0){const s=sp*Math.min(1,m*2.5)/m;tvx=dx*s;tvy=dy*s;}
+    const fc=f[r];
+    if(fc>CAP){const ex=f[r+1]-f[r-1],ey=f[r+gw]-f[r-gw];const em=Math.sqrt(ex*ex+ey*ey);if(em>0){const s2=sp*0.9*Math.min(1,(fc-CAP)/8)/em;tvx-=ex*s2;tvy-=ey*s2;}}
+    curl(px[i],py[i],nt);tvx+=cv.x*10;tvy+=cv.y*10;
+    vx[i]+=(tvx-vx[i])*mix;vy[i]+=(tvy-vy[i])*mix;
+    px[i]+=vx[i]*dt;py[i]+=vy[i]*dt;
+    if(px[i]<8){px[i]=8;vx[i]=Math.abs(vx[i]);}else if(px[i]>W-8){px[i]=W-8;vx[i]=-Math.abs(vx[i]);}
+    if(py[i]<8){py[i]=8;vy[i]=Math.abs(vy[i]);}else if(py[i]>H-8){py[i]=H-8;vy[i]=-Math.abs(vy[i]);}
+    rot[i]+=0.4*dt;
+  }
+}
+// 找出密度的山頭當種子，k-means 幾輪，再把太小、太近的群併掉
+function clusterParticles(){
+  const cell=32;const G=densityGrid(cell,1);const {gw,gh,d}=G;
+  let max=0;for(let k=0;k<d.length;k++)if(d[k]>max)max=d[k];
+  const peaks=[];
+  for(let y=1;y<gh-1;y++)for(let x=1;x<gw-1;x++){
+    const k=y*gw+x;const v=d[k];if(v<max*0.1||v<0.5)continue;
+    if(v>=d[k-1]&&v>=d[k+1]&&v>=d[k-gw]&&v>=d[k+gw]&&v>=d[k-gw-1]&&v>=d[k-gw+1]&&v>=d[k+gw-1]&&v>=d[k+gw+1])peaks.push({x:(x-0.5)*cell,y:(y-0.5)*cell,v});
+  }
+  peaks.sort((a,b)=>b.v-a.v);
+  const minD=Math.min(W,H)*0.12;const seeds=[];
+  for(const p of peaks){if(seeds.length>=MAX_BODIES)break;if(seeds.every(s=>Math.hypot(s.x-p.x,s.y-p.y)>minD))seeds.push({x:p.x,y:p.y});}
+  if(!seeds.length){let sx=0,sy=0;for(let i=0;i<N;i++){sx+=px[i];sy+=py[i];}seeds.push({x:sx/N,y:sy/N});}
+  const of=clusterOf;
+  const cl=seeds.map(s=>({cx:s.x,cy:s.y,count:0,sx:0,sy:0}));
+  for(let it=0;it<4;it++){
+    for(const c of cl){c.sx=0;c.sy=0;c.count=0;}
+    for(let i=0;i<N;i++){
+      let best=0,bd=1e18;
+      for(let j=0;j<cl.length;j++){const dx=px[i]-cl[j].cx,dy=py[i]-cl[j].cy;const dd=dx*dx+dy*dy;if(dd<bd){bd=dd;best=j;}}
+      of[i]=best;const c=cl[best];c.sx+=px[i];c.sy+=py[i];c.count++;
+    }
+    for(const c of cl)if(c.count){c.cx=c.sx/c.count;c.cy=c.sy/c.count;}
+  }
+  const minCount=Math.max(20,N*0.03);
+  for(;;){
+    if(cl.length<=1)break;
+    let victim=-1,smallest=0;
+    for(let j=1;j<cl.length;j++)if(cl[j].count<cl[smallest].count)smallest=j;
+    if(cl[smallest].count<minCount)victim=smallest;
+    else{
+      let found=false;
+      for(let a=0;a<cl.length&&!found;a++)for(let b=a+1;b<cl.length;b++){if(Math.hypot(cl[a].cx-cl[b].cx,cl[a].cy-cl[b].cy)<minD*0.8){victim=cl[a].count<cl[b].count?a:b;found=true;break;}}
+      if(!found)break;
+    }
+    let near=-1,nd=1e18;
+    for(let j=0;j<cl.length;j++){if(j===victim)continue;const dd=Math.hypot(cl[j].cx-cl[victim].cx,cl[j].cy-cl[victim].cy);if(dd<nd){nd=dd;near=j;}}
+    const v=cl[victim],n=cl[near];const tot=v.count+n.count;
+    n.cx=(n.cx*n.count+v.cx*v.count)/tot;n.cy=(n.cy*n.count+v.cy*v.count)/tot;n.count=tot;
+    cl.splice(victim,1);
+    const nn=near>victim?near-1:near;
+    for(let i=0;i<N;i++){if(of[i]===victim)of[i]=nn;else if(of[i]>victim)of[i]--;}
+  }
+  return cl;
+}
+// 同一條線上的身體不要疊在一起
+function resolveOverlaps(items,R){
+  const groups={sky:[],ground:[],sea:[]};
+  for(const it of items)groups[(it.lane==='tall'||it.lane==='low')?'ground':it.lane].push(it);
+  for(const key in groups){
+    const g=groups[key];if(g.length<2)continue;
+    for(let pass=0;pass<6;pass++){
+      g.sort((a,b)=>a.cx-b.cx);
+      for(let k=0;k<g.length-1;k++){const a=g[k],b=g[k+1];const gap=(b.cx-b.halfW)-(a.cx+a.halfW)-12;if(gap<0){a.cx+=gap/2;b.cx-=gap/2;}}
+      for(const it of g)it.cx=clamp(it.cx,R.x+it.halfW,R.x+R.w-it.halfW);
+    }
+  }
 }
 
-// ---------- 轉世
-function reincarnate(){
-  const prev=bodies;
-  life++;
-  let picks;
-  if(life===1)picks=[byName('貓')];
-  else if(life===2)picks=[byName('狗'),byName('樹')];
-  else{
-    const maxK=W<700?2:4;
-    let K=pickWeighted([[1,.3],[2,.35],[3,.25],[4,.1]]);if(K>maxK)K=maxK;
-    picks=chooseForms(K,prev);
+// ---------- 轉世：每一群在它停下的地方變成新的生物。層看位置，物種看群的大小
+function spawnFromClusters(cl){
+  const prev=bodies;life++;
+  const R=safeRect(),bandH=R.bandH;
+  const prevNames=new Set(prev.map(b=>b.form.n));const taken=new Set();
+  const items=cl.map(c=>{
+    const bi=clamp(Math.floor((c.cy-R.y)/bandH),0,3);
+    const lane=c.lane||LANE_ORDER[bi];
+    let form=c.form||null,mask=form?getMask(form):null;
+    if(!mask){
+      const pool=FORMS.filter(f=>f.lane===lane).sort((a,b)=>a.rel-b.rel);
+      const frac=c.count/N;const t=clamp((frac-0.04)/(0.45-0.04),0,1);
+      let idx=clamp(Math.round(t*(pool.length-1)+rand(-0.9,0.9)),0,pool.length-1);
+      const avoid=k=>prevNames.has(pool[k].n)||taken.has(pool[k].n);
+      if(avoid(idx)){const alt=[idx-1,idx+1,idx-2,idx+2].filter(k=>k>=0&&k<pool.length&&!avoid(k));if(alt.length)idx=alt[0];}
+      for(let step=0;step<pool.length&&!mask;step++){
+        for(const k of [idx-step,idx+step]){if(k<0||k>=pool.length)continue;const m=getMask(pool[k]);if(m){form=pool[k];mask=m;break;}}
+      }
+      if(!mask){form={n:'圓',lane,rel:.5};mask=circleMask();}
+    }
+    taken.add(form.n);
+    return {c,lane,form,mask,count:c.count};
+  });
+  for(const it of items){
+    const m=it.mask;const hCount=m.h*Math.sqrt(it.count*SPACING*SPACING/m.area);
+    let lo,hi;
+    if(it.lane==='sky'){lo=.3;hi=1.15;}else if(it.lane==='tall'){lo=1.05;hi=1.9;}else if(it.lane==='low'){lo=.28;hi=.92;}else{lo=.28;hi=(bandH-SHORE)/bandH;}
+    let h=clamp(hCount,lo*bandH,hi*bandH);
+    const maxW=R.w*0.5;if(m.w*(h/m.h)>maxW)h=maxW*m.h/m.w;
+    it.scale=h/m.h;it.h=h;it.halfW=m.w*it.scale/2;
+    it.cx=clamp(it.c.cx,R.x+it.halfW,R.x+R.w-it.halfW);
+    if(it.lane==='sky'){const cy=clamp(it.c.cy,R.y+h/2+4,R.y+bandH-h/2-LABEL_H);it.base=cy+h/2;}
+    else if(it.lane==='sea'){const cy=clamp(it.c.cy,R.shore+h/2,R.y+R.h-h/2);it.base=cy+h/2;}
+    else it.base=R.ground;
   }
-  let items=picks.map(f=>({form:f,mask:getMask(f)})).filter(it=>it.mask);
-  if(!items.length)items=[{form:{n:'圓',c:'形',rel:.6},mask:circleMask()}];
-  const R=safeRect();
-  const total=layoutItems(items,R);
-  let assigned=0;
-  items.forEach((it,i)=>{it.count=(i===items.length-1)?N-assigned:Math.max(20,Math.round(N*it.area/total));assigned+=it.count;});
-  const lastIt=items[items.length-1];
-  if(lastIt.count<20){const big=items.reduce((a,b)=>a.count>b.count?a:b);big.count-=(20-lastIt.count);lastIt.count=20;}
+  resolveOverlaps(items,R);
   const used=new Set(prev.map(b=>b.tint));
   const avail=shuffle(TINTS.map((_,i)=>i).filter(i=>!used.has(i)));
   const all=shuffle(TINTS.map((_,i)=>i));
-  const order=shuffle(Array.from({length:N},(_,i)=>i));   // 隨機分配＝每個細胞各自去投胎
-  let cursor=0;const newBodies=[];
-  items.forEach((it,bi)=>{
-    const f=it.form;
-    const tint=life===1?0:(avail.length?avail.pop():all.pop());
-    const offs=sampleOffsets(it.mask,it.count,it.scale);
-    const h=it.mask.h*it.scale;
-    const body={form:f,tint,cx:it.cx,ground:R.ground,h,halfW:it.mask.w*it.scale/2,count:it.count,comp:null,fromText:'',
-      phase:rand(6.2832),labelA:0,mirror:1,dir:-1,state:'idle',stateT:rand(0.5,2),cool:0,gait:rand(6.2832),bob:0,br:1,
-      speed:f.move?h*0.3*(f.sp||1):0,
-      gaitFreq:{walk:2*Math.PI*1.6*(f.sp||1),hop:2*Math.PI*1.1,fly:2*Math.PI*2,swim:2*Math.PI*0.9}[f.move]||0};
-    const cc=new Map();const myId=nameId(f.n);
-    for(let j=0;j<it.count;j++){
-      const i=order[cursor++];
-      ox[i]=offs[2*j];oy[i]=offs[2*j+1];bodyOf[i]=bi;
-      prevTint[i]=curTint[i];curTint[i]=tint;blend[i]=0;
-      kk[i]=rand(16,42);delay[i]=rand(0,1.4);
-      const pn=prevName[i];const key=pn<0?'混沌':NAMES[pn];cc.set(key,(cc.get(key)||0)+1);
-      prevName[i]=myId;
-      const L=lives[i];L.push(f.n);if(L.length>14)L.shift();lifeCount[i]++;
-    }
-    body.comp=[...cc].map(([n,c])=>({n,frac:c/it.count})).sort((a,b)=>b.frac-a.frac);
-    body.fromText=fromText(body.comp);
-    newBodies.push(body);
+  const newBodies=items.map(it=>{
+    const f=it.form;const tint=life===1?0:(avail.length?avail.pop():all.pop());
+    const dir=Math.random()<0.5?-1:1;
+    return {form:f,lane:it.lane,tint,cx:it.cx,ground:it.base,h:it.h,halfW:it.halfW,count:it.count,comp:null,fromText:'',
+      phase:rand(6.2832),labelA:0,mirror:-dir,dir,state:'idle',stateT:rand(0.5,2),cool:0,gait:rand(6.2832),bob:0,br:1,
+      speed:f.move?it.h*0.3*(f.sp||1):0,
+      gaitFreq:{walk:2*Math.PI*1.6*(f.sp||1),hop:2*Math.PI*1.1,fly:2*Math.PI*2,swim:2*Math.PI*0.9}[f.move]||0,
+      offs:sampleOffsets(it.mask,it.count,it.scale),j:0,cc:new Map(),myId:nameId(f.n)};
   });
-  bodies=newBodies;lastR=R;
-  updateTargets();
-  setPhase('gather');
-  updatePanel();
+  for(let i=0;i<N;i++){
+    const bi=clamp(clusterOf[i],0,newBodies.length-1);const b=newBodies[bi];const j=(b.j++)%b.count;
+    ox[i]=b.offs[2*j];oy[i]=b.offs[2*j+1];bodyOf[i]=bi;
+    prevTint[i]=curTint[i];curTint[i]=b.tint;blend[i]=0;kk[i]=rand(16,42);delay[i]=rand(0,1);
+    const pn=prevName[i];const key=pn<0?'混沌':NAMES[pn];b.cc.set(key,(b.cc.get(key)||0)+1);prevName[i]=b.myId;
+    const L=lives[i];L.push(b.form.n);if(L.length>14)L.shift();lifeCount[i]++;
+  }
+  for(const b of newBodies){
+    b.comp=[...b.cc].map(([n,c])=>({n,frac:c/b.count})).sort((a,b2)=>b2.frac-a.frac);b.fromText=fromText(b.comp);
+    delete b.offs;delete b.cc;
+  }
+  bodies=newBodies;setStage(R);
+  updateTargets();setPhase('gather');updatePanel();
+}
+// 第一世：一次把四層都排出來，讓人看懂舞台
+function firstLife(){
+  const R=safeRect(),bandH=R.bandH;
+  const plan=[
+    {form:byName('鳥'),frac:.12,fx:.72,cy:R.y+bandH*.5},
+    {form:byName('樹'),frac:.36,fx:.3,cy:R.y+bandH*1.5},
+    {form:byName('貓'),frac:.24,fx:.62,cy:R.y+bandH*2.5},
+    {form:byName('魚'),frac:.28,fx:.46,cy:R.y+bandH*3.5},
+  ];
+  const order=shuffle(Array.from({length:N},(_,i)=>i));let cursor=0;
+  const cl=plan.map((p,k)=>{
+    const cnt=k===plan.length-1?N-cursor:Math.round(N*p.frac);
+    for(let j=0;j<cnt;j++)clusterOf[order[cursor++]]=k;
+    return {cx:R.x+R.w*p.fx,cy:p.cy,count:cnt,form:p.form};
+  });
+  spawnFromClusters(cl);
 }
 function relayout(){
   const nr=safeRect();
-  if(!lastR||!bodies.length){lastR=nr;return;}
-  const o=lastR;const s=Math.max(0.5,Math.min(1.3,Math.min(nr.h/o.h,nr.w/o.w)));
+  if(!lastR||!bodies.length){setStage(nr);return;}
+  const o=lastR;const s=clamp(Math.min(nr.h/o.h,nr.w/o.w),0.5,1.3);
   for(let i=0;i<N;i++){ox[i]*=s;oy[i]*=s;}
-  for(const b of bodies){b.cx=nr.x+(b.cx-o.x)*(nr.w/o.w);b.ground=nr.ground;b.h*=s;b.halfW*=s;b.speed*=s;}
-  lastR=nr;updateTargets();
+  for(const b of bodies){
+    b.cx=nr.x+(b.cx-o.x)*(nr.w/o.w);
+    b.ground=(b.lane==='tall'||b.lane==='low')?nr.ground:nr.y+(b.ground-o.y)*(nr.h/o.h);
+    b.h*=s;b.halfW*=s;b.speed*=s;
+  }
+  setStage(nr);updateTargets();
 }
 function updateTargets(){
   for(let i=0;i<N;i++){
@@ -427,7 +556,7 @@ function updateTargets(){
     ty[i]=cy+(oy[i]+b.h/2)*b.br-b.bob;
   }
 }
-// 動物走動；植物什麼都不做
+// 會動的動；樹和蘑菇什麼都不做
 function updateAnimals(dt){
   const R=lastR;
   for(const b of bodies){
@@ -435,8 +564,9 @@ function updateAnimals(dt){
     if(!mv){b.br=1;b.bob=0;b.mirror=1;continue;}
     b.br=1+0.012*Math.sin(time*1.4+b.phase);
     b.stateT-=dt;b.cool-=dt;
+    const restless=mv==='fly'||mv==='swim';
     if(b.stateT<=0){
-      if(b.state==='walk'){b.state='idle';b.stateT=rand(0.8,3.2);}
+      if(b.state==='walk'&&!restless){b.state='idle';b.stateT=rand(0.8,3.2);}
       else{b.state='walk';b.stateT=rand(2,7);if(Math.random()<0.3)b.dir=-b.dir;}
     }
     if(b.state==='walk'){
@@ -445,31 +575,31 @@ function updateAnimals(dt){
       if(b.cool<=0)for(const o of bodies){
         if(o===b)continue;
         const gap=Math.abs(o.cx-b.cx)-(o.halfW+b.halfW);
-        if(gap<6&&Math.sign(o.cx-b.cx)===b.dir){b.dir=-b.dir;b.cool=1.5;b.stateT=Math.max(b.stateT,1);break;}
+        const vo=Math.min(b.ground,o.ground)-Math.max(b.ground-b.h,o.ground-o.h);
+        if(gap<6&&vo>0&&Math.sign(o.cx-b.cx)===b.dir){b.dir=-b.dir;b.cool=1.5;b.stateT=Math.max(b.stateT,1);break;}
       }
       let bob=0;
       if(mv==='walk')bob=Math.abs(Math.sin(b.gait))*b.h*0.025;
       else if(mv==='hop')bob=Math.max(0,Math.sin(b.gait))*b.h*0.14;
-      else if(mv==='fly')bob=b.h*0.16+Math.sin(b.gait)*b.h*0.05;
-      else bob=b.h*0.04+Math.sin(b.gait)*b.h*0.03;
+      else if(mv==='fly')bob=Math.sin(b.gait)*b.h*0.05+Math.sin(time*0.35+b.phase)*12;
+      else bob=Math.sin(b.gait)*b.h*0.03+Math.sin(time*0.3+b.phase)*8;
       b.bob+=(bob-b.bob)*Math.min(1,dt*10);
     }else{
-      const rest=mv==='fly'?b.h*0.16+Math.sin(time*2+b.phase)*b.h*0.02:(mv==='swim'?b.h*0.04:0);
-      b.bob+=(rest-b.bob)*Math.min(1,dt*4);
+      b.bob+=(0-b.bob)*Math.min(1,dt*4);
     }
     b.mirror+=(-b.dir-b.mirror)*Math.min(1,dt*5);   // 轉身：剪影壓扁再翻面
   }
 }
 
 // ---------- 階段：成・住・壞・空
-const KALPA={gather:['成','聚合中'],live:['住','活著'],stir:['壞','攪散中'],void:['空','轉世中']};
+const KALPA={gather:['成','聚合中'],live:['住','活著'],stir:['壞','攪散中'],settle:['空','聚群中']};
 function setPhase(p){phase=p;phaseT=0;calmT=0;$('kalpa').textContent=KALPA[p][0];$('phaseName').textContent=KALPA[p][1];}
 function beginStir(){
-  if(phase==='stir'||phase==='void')return;
+  if(phase==='stir'||phase==='settle')return;
   for(let i=0;i<N;i++){
     const b=bodies[bodyOf[i]];
     let dx=px[i]-(b?b.cx:W/2),dy=py[i]-(b?b.ground-b.h/2:H/2);const d=Math.hypot(dx,dy)||1;dx/=d;dy/=d;
-    const sp=rand(40,170),sw=rand(-1,1)*120;
+    const sp=rand(80,260),sw=rand(-1,1)*160;
     vx[i]+=dx*sp-dy*sw;vy[i]+=dy*sp+dx*sw;
   }
   $('hint').classList.add('gone');
@@ -513,7 +643,7 @@ function step(dt){
     for(const b of bodies)b.labelA=Math.min(1,b.labelA+dt*1.2);
     if(level>1)beginStir();
   }else if(phase==='stir'){
-    const cx=W/2,cy=H/2,mix=1-Math.exp(-2.2*dt);const amp=55*(1+Math.min(1.5,level));
+    const cx=W/2,cy=H/2,mix=1-Math.exp(-2.2*dt);const amp=85*(1+Math.min(1.5,level));
     for(let i=0;i<N;i++){
       curl(px[i],py[i],nt);
       let fx=cv.x*amp,fy=cv.y*amp;
@@ -527,12 +657,12 @@ function step(dt){
       rot[i]+=(0.5+(Math.abs(vx[i])+Math.abs(vy[i]))*0.006)*dt;
     }
     for(const b of bodies)b.labelA=Math.max(0,b.labelA-dt*2.5);
-    if(level<0.25)calmT+=dt;else calmT=0;          // 手停下來一陣子，才轉世
-    if((phaseT>DUR.stirMin&&calmT>DUR.calm)||phaseT>DUR.stirMax)setPhase('void');
+    if(level<0.25)calmT+=dt;else calmT=0;          // 手停下來一陣子，碎金才開始聚群
+    if((phaseT>DUR.stirMin&&calmT>DUR.calm)||phaseT>DUR.stirMax)setPhase('settle');
   }else{
-    const damp=Math.exp(-1.5*dt);
-    for(let i=0;i<N;i++){vx[i]*=damp;vy[i]*=damp;px[i]+=vx[i]*dt;py[i]+=vy[i]*dt;rot[i]+=0.2*dt;}
-    if(phaseT>DUR.void)reincarnate();
+    settleStep(dt,nt);
+    if(level>1.2&&phaseT<DUR.settle-0.3)setPhase('stir');   // 又攪了：回到攪散
+    else if(phaseT>DUR.settle)spawnFromClusters(clusterParticles());
   }
   applyPointer(dt);applyCamera(dt);
 }
@@ -559,7 +689,7 @@ async function startCamera(){
     $('btnCam').textContent='鏡頭已開啟';$('btnCam').disabled=true;$('btnCalib').disabled=false;$('camView').hidden=false;
     $('camChip').classList.add('on');
     setCamStatus('正在記住背景，請先把手移開一下……');
-    $('hint').textContent='在鏡頭前揮手，攪動它們';
+    $('hint').textContent='在鏡頭前揮手，攪動它們；停手之後，看它們聚成幾群';
     if(!$('intro').hidden)hideIntro();
     return true;
   }catch(e){camFail(e);return false;}
@@ -750,7 +880,11 @@ function colorStr(r,g,b){
 function render(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.fillStyle=fadeGrad;ctx.fillRect(0,0,W,H);
-  if(lastR){ctx.fillStyle='rgba(228,180,74,0.13)';ctx.fillRect(lastR.x,lastR.ground+0.5,lastR.w,1);}
+  if(lastR){const R=lastR;
+    ctx.fillStyle=waterGrad;ctx.fillRect(R.x,R.shore,R.w,R.y+R.h+40-R.shore);
+    ctx.fillStyle='rgba(150,190,210,0.10)';ctx.fillRect(R.x,R.shore+0.5,R.w,1);
+    ctx.fillStyle='rgba(228,180,74,0.16)';ctx.fillRect(R.x,R.ground+0.5,R.w,1);
+  }
   const tintOn=opts.tint,tw=time;
   for(let i=0;i<N;i++){
     let r,g,b;
@@ -768,12 +902,14 @@ function render(){
   drawLabels();drawHand();drawFollowed();
 }
 function drawLabels(){
-  ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.textBaseline='top';
   for(const b of bodies){
-    if(b.labelA<=0.01)continue;const a=b.labelA;const y=b.ground+12;
-    ctx.font='600 15px '+SERIF;ctx.fillStyle='rgba(241,230,200,'+(0.92*a)+')';ctx.fillText(b.form.n,b.cx,y);
-    ctx.fillStyle='rgba(228,180,74,'+(0.4*a)+')';ctx.fillRect(b.cx-12,y+24,24,1);
-    ctx.font='300 11.5px '+SANS;ctx.fillStyle='rgba(184,168,132,'+(0.9*a)+')';ctx.fillText(b.fromText,b.cx,y+31);
+    if(b.labelA<=0.01)continue;const a=b.labelA;const y=b.ground+11;
+    ctx.font='600 15px '+SERIF;const nw=ctx.measureText(b.form.n).width;
+    ctx.font='300 11.5px '+SANS;const fw=ctx.measureText(b.fromText).width;
+    const x0=b.cx-(nw+10+fw)/2;ctx.textAlign='left';
+    ctx.font='600 15px '+SERIF;ctx.fillStyle='rgba(241,230,200,'+(0.92*a)+')';ctx.fillText(b.form.n,x0,y);
+    ctx.font='300 11.5px '+SANS;ctx.fillStyle='rgba(184,168,132,'+(0.9*a)+')';ctx.fillText(b.fromText,x0+nw+10,y+3);
   }
 }
 function drawFollowed(){
@@ -798,7 +934,7 @@ function updatePanel(){
   $('lifeNo').textContent='第 '+life+' 世';
   $('bodiesLine').textContent=bodies.map(b=>b.form.n).join('、');
   $('bodiesList').innerHTML=bodies.map(b=>{
-    const rgb=TINTS[b.tint].rgb;const kind=b.form.move?'動物・會走動':'植物・不動';
+    const rgb=TINTS[b.tint].rgb;const kind=LANES[b.lane]+'・'+(MOVE_WORD[b.form.move]||'不動');
     return '<li><span class="sw" style="background:rgb('+rgb+')"></span><span><span class="name">'+esc(b.form.n)+'</span><span class="n">'+kind+'・'+b.count.toLocaleString()+' 片</span></span><span class="from">'+esc(b.fromText)+'</span></li>';
   }).join('');
   updateFollowInfo();
@@ -850,7 +986,7 @@ function resize(){
 }
 function rebuild(n){
   allocParticles(n);life=0;bodies=[];followed=-1;lastR=null;
-  reincarnate();
+  firstLife();
 }
 window.addEventListener('resize',resize);
 resize();
@@ -867,5 +1003,6 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+window.samsara={masks:()=>FORMS.map(f=>f.n+':'+(getMask(f)?'ok':'none')).join(' ')};
 })();
 </script>
